@@ -22,7 +22,9 @@ import {
   deleteCloudinaryImages,
   findCloudinaryUrls,
 } from "@/lib/cloudinary-server";
-import { notifySubscribersOfPost } from "@/lib/newsletter";
+import { notifySubscribersOfPost, sendConfirmationEmail } from "@/lib/newsletter";
+import { deleteSubscriber, getSubscriberById } from "@/lib/subscribers";
+import { newsletterEnabled } from "@/lib/email";
 
 // Email subscribers about a freshly published post. Safe to call on every
 // published save: it only sends on the first publish and never blocks the
@@ -176,4 +178,39 @@ export async function setPostStatusAction(
 export async function previewMarkdownAction(markdown: string): Promise<string> {
   await requireAdmin();
   return renderMarkdown(markdown);
+}
+
+// Subscribers
+
+export type ActionResult = { ok: boolean; error?: string };
+
+export async function deleteSubscriberAction(id: string): Promise<void> {
+  await requireAdmin();
+  await deleteSubscriber(id);
+  revalidatePath("/admin/subscribers");
+  revalidatePath("/admin");
+}
+
+// Re-send the double opt-in email to someone who never confirmed. Deliberately
+// limited to pending addresses: nobody who unsubscribed gets emailed again.
+export async function resendConfirmationAction(
+  id: string
+): Promise<ActionResult> {
+  await requireAdmin();
+  if (!newsletterEnabled()) {
+    return { ok: false, error: "Email delivery isn't configured." };
+  }
+
+  const subscriber = await getSubscriberById(id);
+  if (!subscriber) return { ok: false, error: "Subscriber not found." };
+  if (subscriber.status !== "pending") {
+    return { ok: false, error: "Only pending subscribers can be reminded." };
+  }
+
+  try {
+    await sendConfirmationEmail(subscriber.email, subscriber.token);
+  } catch {
+    return { ok: false, error: "Couldn't send the confirmation email." };
+  }
+  return { ok: true };
 }

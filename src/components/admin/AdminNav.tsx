@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, LayoutDashboard, PenSquare } from "lucide-react";
+import { FileText, LayoutDashboard, PenSquare, Users } from "lucide-react";
 
 const links = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/posts", label: "Posts", icon: FileText },
   { href: "/admin/posts/new", label: "New Post", icon: PenSquare },
+  { href: "/admin/subscribers", label: "Subscribers", icon: Users },
 ];
 
 function isActive(pathname: string, href: string): boolean {

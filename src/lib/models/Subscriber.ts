@@ -5,6 +5,7 @@ import {
   type InferSchemaType,
   type Model,
 } from "mongoose";
+import { SUBSCRIBER_STATUSES } from "../subscriber-status";
 
 const subscriberSchema = new Schema(
   {
@@ -17,7 +18,7 @@ const subscriberSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "confirmed", "unsubscribed"],
+      enum: [...SUBSCRIBER_STATUSES],
       default: "pending",
     },
     // Random, unguessable token used for both the confirm and unsubscribe links.

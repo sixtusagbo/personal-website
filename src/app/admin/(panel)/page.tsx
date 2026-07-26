@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Eye, FileText, Mail, NotebookPen, Send } from "lucide-react";
+import {
+  Eye,
+  FileText,
+  Mail,
+  NotebookPen,
+  Send,
+  type LucideIcon,
+} from "lucide-react";
 import { adminListPosts, getStats } from "@/lib/posts";
 import { getSubscriberStats } from "@/lib/subscribers";
 import { postDateLabel } from "@/lib/utils";
@@ -15,13 +22,33 @@ export default async function AdminDashboard() {
   ]);
   const recent = posts.slice(0, 5);
 
-  const cards = [
-    { label: "Total Posts", value: stats.total, icon: FileText },
+  const cards: {
+    label: string;
+    value: number;
+    icon: LucideIcon;
+    href?: string;
+    hint?: string | null;
+  }[] = [
+    {
+      label: "Total Posts",
+      value: stats.total,
+      icon: FileText,
+      href: "/admin/posts",
+    },
     { label: "Published", value: stats.published, icon: Send },
     { label: "Drafts", value: stats.drafts, icon: NotebookPen },
     { label: "Total Views", value: stats.totalViews, icon: Eye },
-    { label: "Subscribers", value: subscribers.confirmed, icon: Mail },
+    {
+      label: "Subscribers",
+      value: subscribers.confirmed,
+      icon: Mail,
+      href: "/admin/subscribers",
+      hint: subscribers.pending > 0 ? `${subscribers.pending} pending` : null,
+    },
   ];
+
+  const cardClass =
+    "bg-neutral-900 border border-neutral-800 rounded-3xl p-6 space-y-3";
 
   return (
     <div className="space-y-10 max-w-5xl">
@@ -40,17 +67,32 @@ export default async function AdminDashboard() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        {cards.map(({ label, value, icon: Icon }) => (
-          <div
-            key={label}
-            className="bg-neutral-900 border border-neutral-800 rounded-3xl p-6 space-y-3">
-            <Icon size={20} className="text-neutral-500" />
-            <div>
-              <div className="text-3xl font-bold">{value}</div>
-              <div className="text-sm text-neutral-400">{label}</div>
+        {cards.map(({ label, value, icon: Icon, href, hint }) => {
+          const body = (
+            <>
+              <Icon size={20} className="text-neutral-500" />
+              <div>
+                <div className="text-3xl font-bold">{value}</div>
+                <div className="text-sm text-neutral-400">{label}</div>
+                {hint && (
+                  <div className="text-xs text-amber-400 mt-1">{hint}</div>
+                )}
+              </div>
+            </>
+          );
+          return href ? (
+            <Link
+              key={label}
+              href={href}
+              className={`${cardClass} block hover:border-neutral-600 transition-colors`}>
+              {body}
+            </Link>
+          ) : (
+            <div key={label} className={cardClass}>
+              {body}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="space-y-4">

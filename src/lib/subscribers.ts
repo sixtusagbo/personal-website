@@ -1,6 +1,9 @@
 import { randomBytes } from "node:crypto";
+import type { QueryFilter } from "mongoose";
 import { connectDB } from "./db";
-import { Subscriber } from "./models/Subscriber";
+import { Subscriber, type SubscriberDoc } from "./models/Subscriber";
+import type { SubscriberStatus } from "./subscriber-status";
+import { escapeRegExp } from "./utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -73,14 +76,129 @@ export async function getConfirmedSubscribers(): Promise<
   return docs.map((d) => ({ email: d.email, token: d.token }));
 }
 
-export async function getSubscriberStats(): Promise<{
-  confirmed: number;
-  pending: number;
-}> {
+// Counts per status, optionally narrowed to a search term so the admin filter
+// tabs stay truthful while searching.
+export async function getSubscriberStats(
+  query: SubscriberListQuery = {}
+): Promise<SubscriberCounts> {
   await connectDB();
-  const [confirmed, pending] = await Promise.all([
-    Subscriber.countDocuments({ status: "confirmed" }),
-    Subscriber.countDocuments({ status: "pending" }),
+  const rows = await Subscriber.aggregate<{ _id: string; count: number }>([
+    { $match: buildFilter({ q: query.q }) },
+    { $group: { _id: "$status", count: { $sum: 1 } } },
   ]);
-  return { confirmed, pending };
+  const counts: SubscriberCounts = {
+    total: 0,
+    confirmed: 0,
+    pending: 0,
+    unsubscribed: 0,
+  };
+  for (const { _id, count } of rows) {
+    counts.total += count;
+    if (_id in counts) counts[_id as SubscriberStatus] = count;
+  }
+  return counts;
+}
+
+// Admin queries
+
+export type SubscriberCounts = { total: number } & Record<
+  SubscriberStatus,
+  number
+>;
+
+export type AdminSubscriber = {
+  id: string;
+  email: string;
+  status: SubscriberStatus;
+  createdAt: string;
+  confirmedAt: string | null;
+};
+
+export type SubscriberListQuery = {
+  q?: string;
+  status?: SubscriberStatus;
+  page?: number;
+  perPage?: number;
+};
+
+export type SubscriberListResult = {
+  subscribers: AdminSubscriber[];
+  total: number;
+  page: number;
+  perPage: number;
+  totalPages: number;
+};
+
+const DEFAULT_PER_PAGE = 25;
+
+type LeanSubscriber = SubscriberDoc & { _id: unknown; createdAt: Date };
+
+function serialize(doc: LeanSubscriber): AdminSubscriber {
+  return {
+    id: String(doc._id),
+    email: doc.email,
+    status: doc.status as SubscriberStatus,
+    createdAt: doc.createdAt?.toISOString() ?? "",
+    confirmedAt: doc.confirmedAt ? doc.confirmedAt.toISOString() : null,
+  };
+}
+
+function buildFilter({
+  q,
+  status,
+}: SubscriberListQuery): QueryFilter<SubscriberDoc> {
+  const filter: QueryFilter<SubscriberDoc> = {};
+  if (status) filter.status = status;
+  if (q?.trim()) filter.email = new RegExp(escapeRegExp(q.trim()), "i");
+  return filter;
+}
+
+// Newest first, without the token: it is a secret that grants unsubscribe and
+// confirm rights, so it never leaves the server for a listing.
+function findSubscribers(filter: QueryFilter<SubscriberDoc>) {
+  return Subscriber.find(filter).sort({ createdAt: -1 }).select("-token");
+}
+
+export async function adminListSubscribers(
+  query: SubscriberListQuery = {}
+): Promise<SubscriberListResult> {
+  await connectDB();
+
+  const perPage = query.perPage ?? DEFAULT_PER_PAGE;
+  const filter = buildFilter(query);
+
+  const total = await Subscriber.countDocuments(filter);
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const page = Math.min(Math.max(1, query.page ?? 1), totalPages);
+
+  const docs = await findSubscribers(filter)
+    .skip((page - 1) * perPage)
+    .limit(perPage)
+    .lean<LeanSubscriber[]>();
+
+  return { subscribers: docs.map(serialize), total, page, perPage, totalPages };
+}
+
+// Every subscriber matching the filter, unpaginated (used by the CSV export).
+export async function adminExportSubscribers(
+  query: SubscriberListQuery = {}
+): Promise<AdminSubscriber[]> {
+  await connectDB();
+  const docs = await findSubscribers(buildFilter(query)).lean<
+    LeanSubscriber[]
+  >();
+  return docs.map(serialize);
+}
+
+export async function getSubscriberById(
+  id: string
+): Promise<(AdminSubscriber & { token: string }) | null> {
+  await connectDB();
+  const doc = await Subscriber.findById(id).lean<LeanSubscriber>();
+  return doc ? { ...serialize(doc), token: doc.token } : null;
+}
+
+export async function deleteSubscriber(id: string): Promise<boolean> {
+  await connectDB();
+  return Boolean(await Subscriber.findByIdAndDelete(id));
 }
