@@ -45,6 +45,17 @@ export function formatDate(date: string | Date | null | undefined): string {
   });
 }
 
+// Admin listings sort by publish date, falling back to creation date for
+// drafts. This labels a row with whichever date it was sorted by.
+export function postDateLabel(post: {
+  publishedAt: string | null;
+  createdAt: string;
+}): string {
+  return post.publishedAt
+    ? formatDate(post.publishedAt)
+    : `Created ${formatDate(post.createdAt)}`;
+}
+
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

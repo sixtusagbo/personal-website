@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Eye, FileText, Mail, NotebookPen, Send } from "lucide-react";
 import { adminListPosts, getStats } from "@/lib/posts";
 import { getSubscriberStats } from "@/lib/subscribers";
-import { formatDate } from "@/lib/utils";
+import { postDateLabel } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -55,7 +55,7 @@ export default async function AdminDashboard() {
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Recently Updated</h2>
+          <h2 className="text-xl font-semibold">Latest Posts</h2>
           <Link
             href="/admin/posts"
             className="text-sm text-neutral-400 hover:text-white transition-colors">
@@ -84,7 +84,7 @@ export default async function AdminDashboard() {
                 <div className="min-w-0">
                   <p className="font-medium truncate">{post.title}</p>
                   <p className="text-sm text-neutral-500">
-                    Updated {formatDate(post.updatedAt)}
+                    {postDateLabel(post)}
                   </p>
                 </div>
                 <span

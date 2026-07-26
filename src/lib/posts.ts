@@ -229,12 +229,15 @@ export async function releaseNewsletterSend(id: string): Promise<void> {
 
 // Admin queries
 
+// Newest first by the date each row shows: published date for published posts,
+// created date for drafts (which have no published date yet).
 export async function adminListPosts(): Promise<BlogPost[]> {
   await connectDB();
-  const docs = await Post.find()
-    .sort({ updatedAt: -1 })
-    .select(LIST_PROJECTION)
-    .lean<LeanPost[]>();
+  const docs = await Post.aggregate<LeanPost>([
+    { $addFields: { sortDate: { $ifNull: ["$publishedAt", "$createdAt"] } } },
+    { $sort: { sortDate: -1 } },
+    { $project: { content: 0, sortDate: 0 } },
+  ]);
   return docs.map(serialize);
 }
 

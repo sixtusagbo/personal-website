@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Eye } from "lucide-react";
 import { adminListPosts } from "@/lib/posts";
-import { formatDate } from "@/lib/utils";
+import { postDateLabel } from "@/lib/utils";
 import PostRowActions from "@/components/admin/PostRowActions";
 
 export const metadata: Metadata = { title: "Posts" };
@@ -51,9 +51,7 @@ export default async function AdminPostsPage() {
                     }`}>
                     {post.status}
                   </span>
-                  {post.publishedAt && (
-                    <span>{formatDate(post.publishedAt)}</span>
-                  )}
+                  <span>{postDateLabel(post)}</span>
                   <span className="flex items-center gap-1">
                     <Eye size={13} />
                     {post.views}
