@@ -1,27 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAllTags, getPublishedPosts, type PostSort } from "@/lib/posts";
+import { firstParam, parsePage, type SearchParams } from "@/lib/utils";
 import PostCard from "@/components/blog/PostCard";
 import BlogControls from "@/components/blog/BlogControls";
-import Pagination from "@/components/blog/Pagination";
+import Pagination from "@/components/Pagination";
 import NewsletterForm from "@/components/blog/NewsletterForm";
 import { newsletterEnabled } from "@/lib/email";
 
-type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
 const SORTS: PostSort[] = ["newest", "oldest", "title"];
 
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
 function parseQuery(params: Record<string, string | string[] | undefined>) {
-  const sortParam = first(params.sort) as PostSort | undefined;
+  const sortParam = firstParam(params.sort) as PostSort | undefined;
   return {
-    q: first(params.q),
-    tag: first(params.tag),
+    q: firstParam(params.q),
+    tag: firstParam(params.tag),
     sort: sortParam && SORTS.includes(sortParam) ? sortParam : ("newest" as PostSort),
-    page: Math.max(1, Number(first(params.page)) || 1),
+    page: parsePage(params.page),
   };
 }
 
@@ -136,6 +131,7 @@ export default async function BlogPage({
                 </p>
 
                 <Pagination
+                  basePath="/blog"
                   page={result.page}
                   totalPages={result.totalPages}
                   searchParams={{

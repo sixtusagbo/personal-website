@@ -59,3 +59,17 @@ export function postDateLabel(post: {
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+export type SearchParams = Promise<
+  Record<string, string | string[] | undefined>
+>;
+
+export function firstParam(
+  value: string | string[] | undefined
+): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export function parsePage(value: string | string[] | undefined): number {
+  return Math.max(1, Number(firstParam(value)) || 1);
+}

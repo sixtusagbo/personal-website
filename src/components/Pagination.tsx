@@ -5,9 +5,11 @@ type PaginationProps = {
   page: number;
   totalPages: number;
   searchParams: Record<string, string | undefined>;
+  basePath: string;
 };
 
 function pageHref(
+  basePath: string,
   searchParams: Record<string, string | undefined>,
   page: number
 ): string {
@@ -16,7 +18,7 @@ function pageHref(
     if (value && key !== "page") params.set(key, value);
   }
   if (page > 1) params.set("page", String(page));
-  return `/blog${params.size ? `?${params}` : ""}`;
+  return `${basePath}${params.size ? `?${params}` : ""}`;
 }
 
 function pageNumbers(page: number, totalPages: number): (number | "…")[] {
@@ -41,6 +43,7 @@ export default function Pagination({
   page,
   totalPages,
   searchParams,
+  basePath,
 }: PaginationProps) {
   if (totalPages <= 1) return null;
 
@@ -50,7 +53,7 @@ export default function Pagination({
       className="flex items-center justify-center gap-2 mt-12">
       {page > 1 ? (
         <Link
-          href={pageHref(searchParams, page - 1)}
+          href={pageHref(basePath, searchParams, page - 1)}
           rel="prev"
           aria-label="Previous page"
           className="p-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-neutral-400 hover:text-white hover:border-neutral-600 transition-colors">
@@ -70,7 +73,7 @@ export default function Pagination({
         ) : (
           <Link
             key={p}
-            href={pageHref(searchParams, p)}
+            href={pageHref(basePath, searchParams, p)}
             aria-label={`Page ${p}`}
             aria-current={p === page ? "page" : undefined}
             className={`min-w-10 px-3 py-2 rounded-xl text-sm font-medium text-center transition-colors ${
@@ -85,7 +88,7 @@ export default function Pagination({
 
       {page < totalPages ? (
         <Link
-          href={pageHref(searchParams, page + 1)}
+          href={pageHref(basePath, searchParams, page + 1)}
           rel="next"
           aria-label="Next page"
           className="p-2.5 bg-neutral-900 border border-neutral-800 rounded-xl text-neutral-400 hover:text-white hover:border-neutral-600 transition-colors">
