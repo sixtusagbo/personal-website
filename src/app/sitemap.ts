@@ -8,6 +8,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/projects`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/resume`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/blog`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${SITE_URL}/ludo`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${SITE_URL}/ludo/privacy`, changeFrequency: "yearly", priority: 0.3 },
   ];
 
   let postRoutes: MetadataRoute.Sitemap = [];
