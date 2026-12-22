@@ -25,6 +25,7 @@ import {
 import { notifySubscribersOfPost, sendConfirmationEmail } from "@/lib/newsletter";
 import { deleteSubscriber, getSubscriberById } from "@/lib/subscribers";
 import { newsletterEnabled } from "@/lib/email";
+import { isDuplicateKeyError } from "@/lib/utils";
 
 // Email subscribers about a freshly published post. Safe to call on every
 // published save: it only sends on the first publish and never blocks the
@@ -131,11 +132,7 @@ export async function savePostAction(
     await announceIfPublished(saved.id, saved.status);
     return { ok: true, id: saved.id, slug: saved.slug };
   } catch (error) {
-    if (
-      error instanceof Error &&
-      "code" in error &&
-      (error as { code?: number }).code === 11000
-    ) {
+    if (isDuplicateKeyError(error)) {
       return { ok: false, error: "That slug is already in use." };
     }
     throw error;

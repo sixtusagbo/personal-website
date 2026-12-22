@@ -56,6 +56,14 @@ export function postDateLabel(post: {
     : `Created ${formatDate(post.createdAt)}`;
 }
 
+export function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    (error as { code?: number }).code === 11000
+  );
+}
+
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

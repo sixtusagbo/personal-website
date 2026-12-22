@@ -6,10 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@tailwindcss/typography": "^0.5.20",
+    "botid": "^1.5.17",
     "cloudinary": "^2.10.0",
     "framer-motion": "^12.26.2",
     "jose": "^6.2.3",

@@ -24,6 +24,7 @@ const subscriberSchema = new Schema(
     // Random, unguessable token used for both the confirm and unsubscribe links.
     token: { type: String, required: true, index: true },
     confirmedAt: { type: Date, default: null },
+    confirmationSentAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

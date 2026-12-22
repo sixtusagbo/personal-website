@@ -3,24 +3,39 @@ import type { QueryFilter } from "mongoose";
 import { connectDB } from "./db";
 import { Subscriber, type SubscriberDoc } from "./models/Subscriber";
 import type { SubscriberStatus } from "./subscriber-status";
-import { escapeRegExp } from "./utils";
+import { escapeRegExp, isDuplicateKeyError } from "./utils";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Plain ASCII addresses only. "Name <address>" syntax and lookalike characters
+// would let one inbox pose as many different addresses.
+const EMAIL_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 
 export function isValidEmail(email: string): boolean {
-  return EMAIL_RE.test(email);
+  return email.length <= 254 && EMAIL_RE.test(email);
 }
 
 function newToken(): string {
   return randomBytes(32).toString("hex");
 }
 
+// How long an address is left alone after a confirmation email, so the form
+// can't be used to flood someone's inbox.
+const CONFIRMATION_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
 export type SubscribeResult =
-  | { ok: true; status: "pending" | "confirmed"; token: string }
+  | {
+      ok: true;
+      status: "pending";
+      token: string;
+      previousStatus: SubscriberStatus;
+    }
+  | { ok: true; status: "confirmed" }
+  | { ok: true; status: "already-sent" }
   | { ok: false; error: string };
 
-// Create a new pending subscriber, or revive a previously unsubscribed/pending
-// one with a fresh token. An already-confirmed address is left untouched.
+// Create a pending subscriber, or revive a pending/unsubscribed one. The token
+// is kept, so links in earlier emails stay valid. "pending" means the caller
+// should send the confirmation email; claiming that right is atomic, so
+// parallel submits send it only once.
 export async function subscribe(rawEmail: string): Promise<SubscribeResult> {
   const email = rawEmail.trim().toLowerCase();
   if (!isValidEmail(email)) {
@@ -29,21 +44,55 @@ export async function subscribe(rawEmail: string): Promise<SubscribeResult> {
 
   await connectDB();
   const existing = await Subscriber.findOne({ email });
+  if (existing?.status === "confirmed") return { ok: true, status: "confirmed" };
 
-  if (existing?.status === "confirmed") {
-    return { ok: true, status: "confirmed", token: existing.token };
-  }
+  const token = existing?.token ?? newToken();
+  const previousStatus = (existing?.status ?? "pending") as SubscriberStatus;
+  const now = new Date();
+  const pending = {
+    status: "pending" as const,
+    confirmedAt: null,
+    confirmationSentAt: now,
+  };
 
-  const token = newToken();
   if (existing) {
-    existing.status = "pending";
-    existing.token = token;
-    existing.confirmedAt = null;
-    await existing.save();
+    const cutoff = new Date(now.getTime() - CONFIRMATION_COOLDOWN_MS);
+    const claimed = await Subscriber.updateOne(
+      {
+        _id: existing._id,
+        status: { $ne: "confirmed" },
+        $or: [
+          { confirmationSentAt: null },
+          { confirmationSentAt: { $lte: cutoff } },
+        ],
+      },
+      { $set: pending }
+    );
+    if (claimed.modifiedCount === 0) return { ok: true, status: "already-sent" };
   } else {
-    await Subscriber.create({ email, token, status: "pending" });
+    try {
+      await Subscriber.create({ email, token, ...pending });
+    } catch (error) {
+      if (isDuplicateKeyError(error)) {
+        return { ok: true, status: "already-sent" };
+      }
+      throw error;
+    }
   }
-  return { ok: true, status: "pending", token };
+  return { ok: true, status: "pending", token, previousStatus };
+}
+
+// Give back a claim from subscribe() when no email went out, so the person can
+// try again without waiting for the cooldown.
+export async function releaseConfirmation(
+  token: string,
+  previousStatus: SubscriberStatus
+): Promise<void> {
+  await connectDB();
+  await Subscriber.updateOne(
+    { token, status: "pending" },
+    { $set: { status: previousStatus, confirmationSentAt: null } }
+  );
 }
 
 export async function confirmSubscriber(token: string): Promise<boolean> {
@@ -61,7 +110,8 @@ export async function unsubscribeByToken(token: string): Promise<boolean> {
   await connectDB();
   const doc = await Subscriber.findOneAndUpdate(
     { token },
-    { $set: { status: "unsubscribed" } }
+    // Clearing the cooldown lets someone who changes their mind resubscribe.
+    { $set: { status: "unsubscribed", confirmationSentAt: null } }
   );
   return Boolean(doc);
 }

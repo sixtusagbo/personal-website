@@ -1,10 +1,23 @@
 "use server";
 
+import { headers } from "next/headers";
+import { checkBotId } from "botid/server";
 import { newsletterEnabled } from "@/lib/email";
-import { sendConfirmationEmail } from "@/lib/newsletter";
-import { isValidEmail, subscribe } from "@/lib/subscribers";
+import { requestSubscription, type SignupResult } from "@/lib/signup";
+import { isValidEmail } from "@/lib/subscribers";
 
-export type SubscribeState = { ok: boolean; message: string } | null;
+export type SubscribeState = SignupResult | null;
+
+// If the check itself breaks, refuse: letting everyone through is what the
+// attackers would want.
+async function looksLikeBot(): Promise<boolean> {
+  try {
+    return (await checkBotId()).isBot;
+  } catch (error) {
+    console.error("BotID check failed", error);
+    return true;
+  }
+}
 
 export async function subscribeAction(
   _prev: SubscribeState,
@@ -26,24 +39,15 @@ export async function subscribeAction(
     return { ok: false, message: "Please enter a valid email address." };
   }
 
-  const result = await subscribe(email);
-  if (!result.ok) return { ok: false, message: result.error };
-
-  if (result.status === "confirmed") {
-    return { ok: true, message: "You're already subscribed. Thanks!" };
-  }
-
-  try {
-    await sendConfirmationEmail(email, result.token);
-  } catch {
+  if (await looksLikeBot()) {
     return {
       ok: false,
-      message: "Couldn't send the confirmation email. Please try again.",
+      message: "Couldn't verify your browser. Please reload and try again.",
     };
   }
 
-  return {
-    ok: true,
-    message: "Almost there! Check your inbox to confirm your subscription.",
-  };
+  // Vercel sets x-forwarded-for itself, so visitors can't spoof it.
+  const forwarded = (await headers()).get("x-forwarded-for") ?? "";
+  const ip = forwarded.split(",")[0].trim() || "unknown";
+  return requestSubscription(email, ip);
 }

@@ -21,6 +21,7 @@ Personal portfolio website and blog built with Next.js, TypeScript, and Tailwind
 - Database-backed blog with markdown content, server-side search, tag filtering, and pagination
 - Admin panel at `/admin` with markdown editor, live preview, and publish workflow
 - SEO: per-post metadata and canonicals, dynamic OG images, JSON-LD structured data, sitemap, robots, RSS feed
+- Newsletter with double opt-in, protected by Vercel BotID, per-IP and per-inbox limits, and a daily email cap (`src/lib/signup.ts`). Pages that render the form must be listed in `src/instrumentation-client.ts`
 - On-demand revalidation: publishing from the admin updates the static pages instantly
 
 ## Project Structure
@@ -59,6 +60,9 @@ cp .env.example .env.local
 
 # Start development server
 npm run dev
+
+# Run tests (needs a local mongod, uses its own throwaway database)
+npm test
 
 # Build for production
 npm run build

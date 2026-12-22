@@ -7,11 +7,27 @@ import {
   type SubscribeState,
 } from "@/app/(site)/newsletter/actions";
 
+// An ad blocker can stop the bot check, which makes the request itself fail.
+async function submit(
+  prev: SubscribeState,
+  formData: FormData
+): Promise<SubscribeState> {
+  try {
+    return await subscribeAction(prev, formData);
+  } catch {
+    return {
+      ok: false,
+      message:
+        "Couldn't reach the signup. If you use an ad blocker, pause it and try again.",
+    };
+  }
+}
+
 export default function NewsletterForm() {
   const [state, formAction, isPending] = useActionState<
     SubscribeState,
     FormData
-  >(subscribeAction, null);
+  >(submit, null);
 
   return (
     <section

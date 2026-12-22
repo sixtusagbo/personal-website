@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, MailX, XCircle } from "lucide-react";
+import { CheckCircle2, Mail, MailX, XCircle } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Newsletter",
   robots: { index: false, follow: false },
 };
 
-type SearchParams = Promise<{ status?: string }>;
+type SearchParams = Promise<{ status?: string; token?: string }>;
 
 const STATES = {
+  confirm: {
+    icon: Mail,
+    accent: "text-neutral-300",
+    title: "Confirm your subscription",
+    body: "One last tap and you'll get an email whenever I publish a new post.",
+  },
   confirmed: {
     icon: CheckCircle2,
     accent: "text-emerald-400",
@@ -30,14 +36,21 @@ const STATES = {
   },
 } as const;
 
+const buttonClass =
+  "inline-block px-6 py-3 bg-white text-neutral-950 rounded-full font-semibold hover:bg-neutral-200 transition-colors";
+
 export default async function NewsletterPage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
-  const { status } = await searchParams;
+  const { status, token } = await searchParams;
   const key =
-    status === "confirmed" || status === "unsubscribed" ? status : "invalid";
+    status === "confirmed" ||
+    status === "unsubscribed" ||
+    (status === "confirm" && token)
+      ? status
+      : "invalid";
   const { icon: Icon, accent, title, body } = STATES[key];
 
   return (
@@ -46,11 +59,18 @@ export default async function NewsletterPage({
         <Icon size={48} className={`mx-auto ${accent}`} />
         <h1 className="text-3xl md:text-4xl font-bold">{title}</h1>
         <p className="text-neutral-400 leading-relaxed">{body}</p>
-        <Link
-          href="/blog"
-          className="inline-block px-6 py-3 bg-white text-neutral-950 rounded-full font-semibold hover:bg-neutral-200 transition-colors">
-          Back to the blog
-        </Link>
+        {key === "confirm" ? (
+          <form action="/api/newsletter/confirm" method="post">
+            <input type="hidden" name="token" value={token} />
+            <button type="submit" className={buttonClass}>
+              Confirm subscription
+            </button>
+          </form>
+        ) : (
+          <Link href="/blog" className={buttonClass}>
+            Back to the blog
+          </Link>
+        )}
       </div>
     </div>
   );
