@@ -1,7 +1,8 @@
 import { getPublishedPosts } from "@/lib/posts";
 import { SITE_URL } from "@/config/constants";
 
-export const revalidate = 3600;
+// Publishing refreshes this page on demand; the daily rebuild is only a fallback.
+export const revalidate = 86400;
 
 function escapeXml(text: string): string {
   return text

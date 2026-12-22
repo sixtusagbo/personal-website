@@ -3,7 +3,8 @@ import HomePage from "@/components/home/HomePage";
 import { getRecentPosts, type BlogPost } from "@/lib/posts";
 import { SITE_URL, socialLinks } from "@/config/constants";
 
-export const revalidate = 3600;
+// Publishing refreshes this page on demand; the daily rebuild is only a fallback.
+export const revalidate = 86400;
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },

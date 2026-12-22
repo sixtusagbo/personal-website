@@ -19,7 +19,8 @@ import ViewTracker from "@/components/blog/ViewTracker";
 import NewsletterForm from "@/components/blog/NewsletterForm";
 import { newsletterEnabled } from "@/lib/email";
 
-export const revalidate = 3600;
+// Publishing refreshes this page on demand; the daily rebuild is only a fallback.
+export const revalidate = 86400;
 
 type Params = Promise<{ slug: string }>;
 
