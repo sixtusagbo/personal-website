@@ -192,7 +192,7 @@ export const projects = [
     ],
     links: {
       live: "https://sixtusagbo.com",
-      github: "https://github.com/sixtusagbo/sixtusagbo.github.io",
+      github: "https://github.com/sixtusagbo/personal-website",
     },
     year: 2023,
   },
