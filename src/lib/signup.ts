@@ -30,7 +30,7 @@ const TOO_MANY: SignupResult = {
 
 const CHECK_INBOX: SignupResult = {
   ok: true,
-  message: "Almost there! Check your inbox to confirm your subscription.",
+  message: "Almost there! Check your email (inbox or spam) to confirm your subscription.",
 };
 
 export async function requestSubscription(

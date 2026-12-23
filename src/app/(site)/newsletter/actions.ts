@@ -25,7 +25,7 @@ export async function subscribeAction(
 ): Promise<SubscribeState> {
   // Honeypot: bots fill the hidden field, humans never see it. Pretend success.
   if (String(formData.get("company") ?? "").trim()) {
-    return { ok: true, message: "Thanks! Check your inbox to confirm." };
+    return { ok: true, message: "Thanks! Check your email (inbox or spam) to confirm." };
   }
 
   if (!newsletterEnabled()) {
