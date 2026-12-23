@@ -24,6 +24,8 @@ const subscriberSchema = new Schema(
     // Random, unguessable token used for both the confirm and unsubscribe links.
     token: { type: String, required: true, index: true },
     confirmedAt: { type: Date, default: null },
+    // Path of the page whose form was used, e.g. /blog or /blog/<slug>.
+    source: { type: String, default: null },
     confirmationSentAt: { type: Date, default: null },
   },
   { timestamps: true }

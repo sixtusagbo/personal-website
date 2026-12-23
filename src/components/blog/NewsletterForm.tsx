@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { usePathname } from "next/navigation";
 import { CheckCircle2, Loader2, Mail } from "lucide-react";
 import {
   subscribeAction,
@@ -24,6 +25,7 @@ async function submit(
 }
 
 export default function NewsletterForm() {
+  const pathname = usePathname();
   const [state, formAction, isPending] = useActionState<
     SubscribeState,
     FormData
@@ -55,6 +57,8 @@ export default function NewsletterForm() {
         </p>
       ) : (
         <form action={formAction} className="space-y-3">
+          {/* Records which page the signup came from. */}
+          <input type="hidden" name="source" value={pathname} />
           {/* Honeypot: hidden from humans, catches bots. */}
           <input
             type="text"

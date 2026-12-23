@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { adminListSubscribers, getSubscriberStats } from "@/lib/subscribers";
+import Link from "next/link";
+import {
+  adminListSubscribers,
+  getSubscriberSources,
+  getSubscriberStats,
+} from "@/lib/subscribers";
 import {
   SUBSCRIBER_STATUS_LABELS,
   SUBSCRIBER_STATUS_PILL,
@@ -12,6 +17,14 @@ import SubscriberRowActions from "@/components/admin/SubscriberRowActions";
 
 export const metadata: Metadata = { title: "Subscribers" };
 
+function SourceLink({ source }: { source: string }) {
+  return (
+    <Link href={source} className="hover:text-white transition-colors">
+      {source === "/blog" ? "Blog page" : source.replace("/blog/", "")}
+    </Link>
+  );
+}
+
 export default async function AdminSubscribersPage({
   searchParams,
 }: {
@@ -22,9 +35,10 @@ export default async function AdminSubscribersPage({
   const status = parseSubscriberStatus(firstParam(params.status));
   const page = parsePage(params.page);
 
-  const [result, counts] = await Promise.all([
+  const [result, counts, sources] = await Promise.all([
     adminListSubscribers({ q, status, page }),
     getSubscriberStats({ q }),
+    getSubscriberSources(),
   ]);
   // The heading always reports the whole list, the tabs report the search.
   const totals = q ? await getSubscriberStats() : counts;
@@ -40,6 +54,22 @@ export default async function AdminSubscribersPage({
           {totals.pending > 0 && `, ${totals.pending} awaiting confirmation`}
         </p>
       </div>
+
+      {sources.length > 0 && (
+        <section className="bg-neutral-900 border border-neutral-800 rounded-3xl p-5 space-y-3">
+          <h2 className="font-medium">Where confirmed subscribers signed up</h2>
+          <ul className="space-y-2 text-sm text-neutral-400">
+            {sources.map(({ source, count }) => (
+              <li key={source} className="flex justify-between gap-4">
+                <span className="min-w-0 truncate">
+                  <SourceLink source={source} />
+                </span>
+                <span className="font-medium text-white">{count}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <SubscriberFilters counts={counts} />
 
@@ -71,6 +101,11 @@ export default async function AdminSubscribersPage({
                     {subscriber.confirmedAt && (
                       <span>
                         Confirmed {formatDate(subscriber.confirmedAt)}
+                      </span>
+                    )}
+                    {subscriber.source && (
+                      <span className="min-w-0 truncate">
+                        From <SourceLink source={subscriber.source} />
                       </span>
                     )}
                   </div>

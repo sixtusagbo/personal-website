@@ -13,6 +13,11 @@ export function isValidEmail(email: string): boolean {
   return email.length <= 254 && EMAIL_RE.test(email);
 }
 
+// The form reports its own page, so anything that isn't a blog path is dropped.
+export function parseSource(value: string): string | null {
+  return /^\/blog(\/[a-z0-9-]{1,200})?$/.test(value) ? value : null;
+}
+
 function newToken(): string {
   return randomBytes(32).toString("hex");
 }
@@ -36,7 +41,10 @@ export type SubscribeResult =
 // is kept, so links in earlier emails stay valid. "pending" means the caller
 // should send the confirmation email; claiming that right is atomic, so
 // parallel submits send it only once.
-export async function subscribe(rawEmail: string): Promise<SubscribeResult> {
+export async function subscribe(
+  rawEmail: string,
+  source: string | null = null
+): Promise<SubscribeResult> {
   const email = rawEmail.trim().toLowerCase();
   if (!isValidEmail(email)) {
     return { ok: false, error: "Please enter a valid email address." };
@@ -51,6 +59,7 @@ export async function subscribe(rawEmail: string): Promise<SubscribeResult> {
   const now = new Date();
   const pending = {
     status: "pending" as const,
+    source,
     confirmedAt: null,
     confirmationSentAt: now,
   };
@@ -151,6 +160,21 @@ export async function getSubscriberStats(
 
 // Admin queries
 
+export type SourceCount = { source: string; count: number };
+
+// Which pages confirmed subscribers signed up from, best first. Signups from
+// before the source was recorded are left out.
+export async function getSubscriberSources(limit = 10): Promise<SourceCount[]> {
+  await connectDB();
+  return Subscriber.aggregate<SourceCount>([
+    { $match: { status: "confirmed", source: { $type: "string" } } },
+    { $group: { _id: "$source", count: { $sum: 1 } } },
+    { $sort: { count: -1, _id: 1 } },
+    { $limit: limit },
+    { $project: { _id: 0, source: "$_id", count: 1 } },
+  ]);
+}
+
 export type SubscriberCounts = { total: number } & Record<
   SubscriberStatus,
   number
@@ -160,6 +184,7 @@ export type AdminSubscriber = {
   id: string;
   email: string;
   status: SubscriberStatus;
+  source: string | null;
   createdAt: string;
   confirmedAt: string | null;
 };
@@ -188,6 +213,7 @@ function serialize(doc: LeanSubscriber): AdminSubscriber {
     id: String(doc._id),
     email: doc.email,
     status: doc.status as SubscriberStatus,
+    source: doc.source ?? null,
     createdAt: doc.createdAt?.toISOString() ?? "",
     confirmedAt: doc.confirmedAt ? doc.confirmedAt.toISOString() : null,
   };

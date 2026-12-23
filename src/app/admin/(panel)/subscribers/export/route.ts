@@ -24,12 +24,13 @@ export async function GET(request: Request): Promise<NextResponse> {
   });
 
   const rows = [
-    ["email", "status", "joined", "confirmed"],
+    ["email", "status", "joined", "confirmed", "source"],
     ...subscribers.map((s) => [
       s.email,
       s.status,
       s.createdAt,
       s.confirmedAt ?? "",
+      s.source ?? "",
     ]),
   ];
   const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");

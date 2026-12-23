@@ -34,8 +34,7 @@ const CHECK_INBOX: SignupResult = {
 };
 
 export async function requestSubscription(
-  email: string,
-  ip: string,
+  { email, ip, source }: { email: string; ip: string; source?: string | null },
   send: typeof sendConfirmationEmail = sendConfirmationEmail
 ): Promise<SignupResult> {
   const ipKey = `signup-ip:${clientKey(ip)}`;
@@ -48,7 +47,7 @@ export async function requestSubscription(
     return TOO_MANY;
   }
 
-  const result = await subscribe(email);
+  const result = await subscribe(email, source);
   if (!result.ok) return { ok: false, message: result.error };
   if (result.status === "confirmed") {
     return { ok: true, message: "You're already subscribed. Thanks!" };

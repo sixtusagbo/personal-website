@@ -19,7 +19,9 @@ import {
 } from "../src/lib/signup";
 import {
   confirmSubscriber,
+  getSubscriberSources,
   isValidEmail,
+  parseSource,
   unsubscribeByToken,
 } from "../src/lib/subscribers";
 
@@ -41,7 +43,7 @@ const statusOf = async (email: string) =>
 const useUpDailyCap = () =>
   Promise.all(
     Array.from({ length: CONFIRMATIONS_PER_DAY }, (_, i) =>
-      requestSubscription(`cap${i}@example.com`, `10.0.2.${i}`, send)
+      requestSubscription({ email: `cap${i}@example.com`, ip: `10.0.2.${i}` }, send)
     )
   );
 
@@ -60,7 +62,7 @@ after(async () => {
 test("resubmitting one address emails it only once, even in parallel", async () => {
   const results = await Promise.all(
     Array.from({ length: 10 }, (_, i) =>
-      requestSubscription("victim@example.com", `10.0.0.${i}`, send)
+      requestSubscription({ email: "victim@example.com", ip: `10.0.0.${i}` }, send)
     )
   );
   assert.equal(sent.length, 1);
@@ -69,18 +71,18 @@ test("resubmitting one address emails it only once, even in parallel", async () 
 });
 
 test("an address can be emailed again only after the cooldown", async () => {
-  await requestSubscription("a@example.com", "10.0.0.1", send);
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   assert.equal(sent.length, 1);
   await expireCooldown();
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   assert.equal(sent.length, 2);
 });
 
 test("one IP is cut off after its hourly limit", async () => {
   const results = [];
   for (let i = 0; i <= SIGNUPS_PER_IP_PER_HOUR; i++) {
-    results.push(await requestSubscription(`u${i}@example.com`, "10.0.0.1", send));
+    results.push(await requestSubscription({ email: `u${i}@example.com`, ip: "10.0.0.1" }, send));
   }
   assert.equal(sent.length, SIGNUPS_PER_IP_PER_HOUR);
   assert.equal(results.at(-1)?.ok, false);
@@ -89,7 +91,7 @@ test("one IP is cut off after its hourly limit", async () => {
 test("confirmations stop at the daily cap across many IPs", async () => {
   const results = await Promise.all(
     Array.from({ length: CONFIRMATIONS_PER_DAY + 10 }, (_, i) =>
-      requestSubscription(`u${i}@example.com`, `10.0.1.${i}`, send)
+      requestSubscription({ email: `u${i}@example.com`, ip: `10.0.1.${i}` }, send)
     )
   );
   assert.equal(sent.length, CONFIRMATIONS_PER_DAY);
@@ -98,18 +100,18 @@ test("confirmations stop at the daily cap across many IPs", async () => {
 
 test("a failed send can be retried straight away", async () => {
   for (let i = 0; i < SIGNUPS_PER_INBOX_PER_DAY; i++) {
-    const failed = await requestSubscription("a@example.com", "10.0.0.1", failingSend);
+    const failed = await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, failingSend);
     assert.equal(failed.ok, false);
   }
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   assert.equal(sent.length, 1);
 });
 
 test("a confirmed subscriber is never emailed again", async () => {
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   await confirmSubscriber(sent[0].token);
   await expireCooldown();
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   assert.equal(sent.length, 1);
   assert.equal(await statusOf("a@example.com"), "confirmed");
 });
@@ -133,16 +135,16 @@ for (const [name, variants] of Object.entries({
 })) {
   test(`${name} variants share one inbox limit`, async () => {
     for (const [i, email] of variants.entries()) {
-      await requestSubscription(email, `10.0.0.${i}`, send);
+      await requestSubscription({ email, ip: `10.0.0.${i}` }, send);
     }
     assert.equal(sent.length, SIGNUPS_PER_INBOX_PER_DAY);
   });
 }
 
 test("confirming while a resend fails keeps the subscriber confirmed", async () => {
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   await expireCooldown();
-  await requestSubscription("a@example.com", "10.0.0.1", async (_, token) => {
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, async (_, token) => {
     await confirmSubscriber(token);
     throw new Error("Resend is down");
   });
@@ -155,8 +157,8 @@ test("hitting the daily cap leaves earlier links and unsubscribes intact", async
     { email: "gone@example.com", token: "gone", status: "unsubscribed" },
   ]);
   await useUpDailyCap();
-  await requestSubscription("old@example.com", "10.0.0.1", send);
-  await requestSubscription("gone@example.com", "10.0.0.2", send);
+  await requestSubscription({ email: "old@example.com", ip: "10.0.0.1" }, send);
+  await requestSubscription({ email: "gone@example.com", ip: "10.0.0.2" }, send);
   assert.equal(sent.length, CONFIRMATIONS_PER_DAY);
   assert.equal(await statusOf("gone@example.com"), "unsubscribed");
   assert.equal(
@@ -168,23 +170,23 @@ test("hitting the daily cap leaves earlier links and unsubscribes intact", async
 
 test("failed sends don't use up the daily cap", async () => {
   for (let i = 0; i < CONFIRMATIONS_PER_DAY; i++) {
-    await requestSubscription(`f${i}@example.com`, `10.0.1.${i}`, failingSend);
+    await requestSubscription({ email: `f${i}@example.com`, ip: `10.0.1.${i}` }, failingSend);
   }
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   assert.equal(sent.length, 1);
 });
 
 test("someone who unsubscribed can resubscribe the same day", async () => {
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   await confirmSubscriber(sent[0].token);
   await unsubscribeByToken(sent[0].token);
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   assert.equal(sent.length, 2);
   assert.ok(await confirmSubscriber(sent[1].token));
 });
 
 test("opening the confirm link changes nothing, pressing the button does", async () => {
-  await requestSubscription("a@example.com", "10.0.0.1", send);
+  await requestSubscription({ email: "a@example.com", ip: "10.0.0.1" }, send);
   const { token } = sent[0];
   const url = "http://localhost/api/newsletter/confirm";
   await GET(new NextRequest(`${url}?token=${token}`));
@@ -203,4 +205,28 @@ test("IPv6 addresses in one /64 count as one client", () => {
   assert.notEqual(clientKey("2001:db8:0:1::5"), clientKey("2001:db8:0:2::5"));
   assert.equal(clientKey("::1"), "0:0:0:0");
   assert.equal(clientKey("203.0.113.9"), "203.0.113.9");
+});
+
+test("confirmed signups are counted by the page they came from", async () => {
+  const pages = ["/blog/a-post", "/blog", "/blog/a-post", null, "/blog/a-post"];
+  for (const [i, source] of pages.entries()) {
+    await requestSubscription(
+      { email: `s${i}@example.com`, ip: `10.0.0.${i}`, source },
+      send
+    );
+  }
+  // The last one never confirms, so it must not count.
+  for (const { token } of sent.slice(0, -1)) await confirmSubscriber(token);
+  assert.deepEqual(await getSubscriberSources(), [
+    { source: "/blog/a-post", count: 2 },
+    { source: "/blog", count: 1 },
+  ]);
+});
+
+test("only blog paths are accepted as a source", () => {
+  assert.equal(parseSource("/blog"), "/blog");
+  assert.equal(parseSource("/blog/my-post-2"), "/blog/my-post-2");
+  for (const bad of ["", "/admin", "//evil.com", "/blog/a/b", "/blog/<b>", "javascript:x"]) {
+    assert.equal(parseSource(bad), null, bad);
+  }
 });

@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { checkBotId } from "botid/server";
 import { newsletterEnabled } from "@/lib/email";
 import { requestSubscription, type SignupResult } from "@/lib/signup";
-import { isValidEmail } from "@/lib/subscribers";
+import { isValidEmail, parseSource } from "@/lib/subscribers";
 
 export type SubscribeState = SignupResult | null;
 
@@ -49,5 +49,6 @@ export async function subscribeAction(
   // Vercel sets x-forwarded-for itself, so visitors can't spoof it.
   const forwarded = (await headers()).get("x-forwarded-for") ?? "";
   const ip = forwarded.split(",")[0].trim() || "unknown";
-  return requestSubscription(email, ip);
+  const source = parseSource(String(formData.get("source") ?? ""));
+  return requestSubscription({ email, ip, source });
 }
